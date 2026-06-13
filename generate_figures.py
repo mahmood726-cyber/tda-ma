@@ -26,8 +26,9 @@ import matplotlib.patches as mpatches
 from matplotlib.colors import Normalize
 from matplotlib.cm import ScalarMappable
 
-# Windows UTF-8 stdout
-sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='replace')
+# Windows UTF-8 stdout (skip under pytest to avoid corrupting capture)
+if "pytest" not in sys.modules:
+    sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='replace')
 
 # =====================================================================
 # BCG vaccine dataset (Colditz et al. 1994) — 13 trials
