@@ -59,6 +59,36 @@ study effects, standardize on the effect axis, and count the app's OWN
    over-detection is the proven result; the fix is a validated direction, not yet a
    drop-in.
 
+## Attempted drop-in fix — HONEST NEGATIVE (measured, `explore-null.mjs`)
+I implemented the calibrated parametric null directly: statistic = max finite H0
+persistence; null = B=120 samples of k iid N(0,1), standardized the same way; flag
+iff observed > 95th-percentile of the null max-persistence. Measured (400 reps/cell):
+
+| data | k | flag rate |
+|------|---|----------:|
+| homogeneous | 8  | 0.085 |
+| homogeneous | 15 | 0.140 |
+| homogeneous | 30 | 0.180 |
+| 2-cluster gap=2.0 | 30 | 0.223 |
+| 2-cluster gap=1.0 | 30 | 0.003 |
+
+This does NOT work: false-positives stay 0.09–0.18 (still rising with k) and power
+collapses (0.22 even at gap=2.0). **Root cause (debugged):** the app's
+`computePersistence` pipeline `standardize()`s the effects to unit variance before
+building distances. That couples signal and noise — for a true gap=2 / k=30 cluster
+the standardized between-cluster merge gap is only ~0.80, which sits *inside* the
+upper tail of the iid-N(0,1) max-gap null (95th pct ~0.9). Standardization destroys
+the very separation the test needs. A calibrated null on top of unit-variance
+standardization therefore cannot simultaneously control FP and retain power.
+
+**Conclusion: no clean drop-in.** A genuine fix must replace the unit-variance
+standardization with a **sampling-error-aware distance metric** (scale effect
+differences by `sqrt(tau² + sei²)` so a gap is "real" only if it exceeds sampling
+noise), then calibrate against that null. That is a redesign of the app's TDA
+distance pipeline, not a one-line significance-rule swap — so it remains a
+follow-up, and this branch records the measured negative rather than shipping a
+fix that doesn't hold up. The CRITICAL over-detection finding (above) stands.
+
 ## What did NOT transfer
 Same diagnostic-vs-truth design as meta-entropy / dpma / metashift — a novel
 diagnostic that over-detects because it has no null calibration. NPE/conformal
@@ -67,6 +97,7 @@ expensive H1 (loops) is not exercised (the headline claim is about clusters).
 
 ## Reproduce
 ```
-node truth-recovery/harness.mjs --reps 3000
+node truth-recovery/harness.mjs --reps 3000      # the over-detection finding
+node truth-recovery/explore-null.mjs             # the attempted-fix honest negative
 node --test truth-recovery/test-truth-recovery.mjs
 ```
